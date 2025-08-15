@@ -18,6 +18,15 @@
       "currency": "USDT",
       "amount": 9.9,
       "ts": 1755221299252
+    },
+    "31696418": {
+      "invoice_id": 31696418,
+      "status": "pending",
+      "sku": "esim-1gb-7d",
+      "user_id": "1320793853",
+      "currency": "USDT",
+      "amount": 3.9,
+      "ts": 1755223814902
     }
   },
   "inventory": {},
