@@ -273,8 +273,11 @@ app.use(express.json({ verify: rawSaver }));
 
 function rawSaver(req, res, buf) { req.rawBody = buf; }
 
-// Telegram webhook
-app.use(`/telegram/${WEBHOOK_SECRET}`, bot.webhookCallback('/'));
+// Telegram webhook with logging
+app.post(`/telegram/${WEBHOOK_SECRET}`, (req, res, next) => {
+  console.log('Telegram webhook received:', req.method, req.url, JSON.stringify(req.body));
+  next();
+}, bot.webhookCallback(`/telegram/${WEBHOOK_SECRET}`));
 
 // CryptoBot webhook (enable in Crypto Pay settings). Validate signature per docs.
 app.post('/cryptobot', async (req, res) => {
