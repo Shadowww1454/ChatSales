@@ -12,6 +12,32 @@ import { Low } from 'lowdb';
 import { JSONFile } from 'lowdb/node';
 import crypto from 'crypto';
 
+// ===== BRANDING / FORMATTING ADDITIONS =====
+// Brand constants (edit name/tagline/support as needed)
+const BRAND = {
+  name: 'OPT',
+  tagline: 'Премиум-магазин: eSIM, зарубежные карты, туры, оплата покупок',
+  emoji: '🟩',
+  support: '@opt_support'
+};
+
+// Optional product images (remote URLs). Replace with your own.
+const PRODUCT_MEDIA = {
+  'esim-1gb-7d': 'https://i.imgur.com/8aT6o2K.png',
+  'esim-5gb-30d': 'https://i.imgur.com/8aT6o2K.png',
+  'card-tour-arg': 'https://i.imgur.com/Z4c5b2Q.png',
+  'intl-pay-proxy': 'https://i.imgur.com/fO0Kk3U.png'
+};
+
+// Helpers for HTML formatting
+const HTML = (extra = {}) => ({ parse_mode: 'HTML', disable_web_page_preview: true, ...extra });
+const b = (s) => `<b>${s}</b>`;
+const i = (s) => `<i>${s}</i>`;
+const sep = '──────────';
+
+// Price formatter
+const fmtPrice = (p) => `${p.price} ${p.currency}`;
+
 // ------------------ ENV ------------------
 const {
   BOT_TOKEN,                 // from @BotFather
@@ -108,28 +134,48 @@ const SKU_MAP = Object.fromEntries(CATALOG.map(p => [p.sku, p]));
 // ------------------ BOT ------------------
 const bot = new Telegraf(BOT_TOKEN);
 
-bot.start(async ctx => {
-  const name = ctx.from?.first_name ? `, ${ctx.from.first_name}` : '';
-  const payload = ctx.startPayload ? decodeURIComponent(ctx.startPayload) : '';
-  const intro = [
-    `Привет${name}. Это магазин цифровых услуг: eSIM, зарубежные карты, туры для получения карт, оплата зарубежных товаров.`,
-    'Оплата — через CryptoBot (крипта). После платежа — выдача инструкции/кода/контакта.'
+// Unified welcome/header
+async function sendWelcome(ctx) {
+  const text = [
+    `${BRAND.emoji} ${b(BRAND.name)}`,
+    i(BRAND.tagline),
+    '',
+    'Оплата — через CryptoBot. После платежа — выдача инструкции/кода/контакта.',
   ].join('\n');
-
-  await ctx.reply(intro);
-  if (payload && SKU_MAP[payload]) {
-    return showProduct(ctx, payload);
-  }
+  await ctx.reply(text, HTML());
   return showMenu(ctx);
+}
+
+// ===== Updated /start to use the premium welcome =====
+bot.start(async (ctx) => {
+  try {
+    await ctx.sendChatAction('typing');
+    const payload = ctx.startPayload ? decodeURIComponent(ctx.startPayload) : '';
+    if (payload && SKU_MAP[payload]) {
+      await sendWelcome(ctx);
+      return showProduct(ctx, payload);
+    }
+    return sendWelcome(ctx);
+  } catch (e) {
+    console.error('start err', e);
+  }
 });
 
 bot.command('menu', ctx => showMenu(ctx));
 
+// ===== REPLACED: prettier main menu with clean buttons =====
 async function showMenu(ctx) {
-  const buttons = CATALOG.map(p => [Markup.button.callback(`${p.title} — ${p.price} ${p.currency}`, `p:${p.sku}`)]);
-  buttons.push([Markup.button.callback('Мои заказы', 'orders')]);
-  if (isAdmin(ctx)) buttons.push([Markup.button.callback('Админ: сводка', 'admin')]);
-  return ctx.reply('Каталог:', Markup.inlineKeyboard(buttons));
+  const buttons = CATALOG.map(p => [Markup.button.callback(`🛒 ${p.title} • ${fmtPrice(p)}`, `p:${p.sku}`)]);
+  buttons.push([Markup.button.callback('📦 Мои заказы', 'orders')]);
+  if (isAdmin(ctx)) buttons.push([Markup.button.callback('🛠 Админ: сводка', 'admin')]);
+
+  const text = [
+    `${b('Каталог')}`,
+    sep,
+    ...CATALOG.map(p => `• ${b(p.title)}\n  ${i(p.description || '—')}\n  ${i('Цена:')} ${fmtPrice(p)}`),
+  ].join('\n');
+
+  return ctx.reply(text, { ...Markup.inlineKeyboard(buttons), ...HTML() });
 }
 
 bot.action(/p:(.+)/, async ctx => {
@@ -138,26 +184,58 @@ bot.action(/p:(.+)/, async ctx => {
   return showProduct(ctx, sku);
 });
 
+// ===== REPLACED: product card with photo + styled caption =====
 async function showProduct(ctx, sku) {
   const p = SKU_MAP[sku];
-  if (!p) return ctx.reply('Товар не найден.');
-  const text = [
-    `• ${p.title}`,
-    `• Цена: ${p.price} ${p.currency}`,
-    p.description ? `• Описание: ${p.description}` : null
-  ].filter(Boolean).join('\n');
+  if (!p) return ctx.reply('Товар не найден.', HTML());
+
+  const caption = [
+    `${b(p.title)}`,
+    p.description ? p.description : '',
+    '',
+    `${b('Цена:')} ${fmtPrice(p)}`,
+    i('Оплата через CryptoBot • выдача после подтверждения'),
+  ].join('\n').trim();
 
   const kb = Markup.inlineKeyboard([
-    [Markup.button.callback('Купить', `buy:${p.sku}`)],
-    [Markup.button.url('Поделиться ссылкой', `https://t.me/${ctx.botInfo.username}?start=${encodeURIComponent(p.sku)}`)],
-    [Markup.button.callback('Назад в каталог', 'back')]
+    [Markup.button.callback('💳 Купить', `buy:${p.sku}`)],
+    [Markup.button.url('🔗 Поделиться', `https://t.me/${bot.botInfo.username}?start=${encodeURIComponent(p.sku)}`)],
+    [Markup.button.callback('⬅️ Назад в каталог', 'back')]
   ]);
-  return ctx.reply(text, kb);
+
+  if (PRODUCT_MEDIA[p.sku]) {
+    return ctx.replyWithPhoto(PRODUCT_MEDIA[p.sku], { caption, ...HTML(), ...kb });
+  }
+  return ctx.reply(caption, { ...HTML(), ...kb });
 }
 
+// Make "back" action reuse the styled menu
 bot.action('back', async ctx => {
   await ctx.answerCbQuery();
   return showMenu(ctx);
+});
+
+// ===== Extra info commands (optional, premium microcopy) =====
+bot.command('about', async (ctx) => {
+  const text = [
+    `${b(BRAND.name)} — ${i('цифровые услуги премиум-класса')}`,
+    '• Мгновенная выдача eSIM и инструкций',
+    '• Прозрачные цены, поддержка без очереди',
+    `• Поддержка: ${BRAND.support}`,
+  ].join('\n');
+  await ctx.reply(text, HTML());
+});
+
+bot.command('terms', async (ctx) => {
+  const text = [
+    b('Правила магазина'),
+    sep,
+    '• Возврат для неактивированных eSIM — по обращению в поддержку.',
+    '• Для посреднических оплат — чек/скрин платежа обязателен.',
+    '• Срок действия ссылок/QR может быть ограничен провайдерами.',
+    `• Контакты поддержки: ${BRAND.support}`,
+  ].join('\n');
+  await ctx.reply(text, HTML());
 });
 
 bot.action('orders', async ctx => {

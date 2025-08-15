@@ -1,6 +1,16 @@
 {
   "users": {},
-  "orders": {},
+  "orders": {
+    "31695577": {
+      "invoice_id": 31695577,
+      "status": "pending",
+      "sku": "esim-1gb-7d",
+      "user_id": "1320793853",
+      "currency": "USDT",
+      "amount": 3.9,
+      "ts": 1755220808656
+    }
+  },
   "inventory": {},
   "catalog_ver": 1
 }

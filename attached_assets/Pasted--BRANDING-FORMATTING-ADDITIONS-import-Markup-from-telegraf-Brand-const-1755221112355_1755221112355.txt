@@ -1,0 +1,123 @@
+// ===== BRANDING / FORMATTING ADDITIONS =====
+import { Markup } from 'telegraf';
+
+// Brand constants (edit name/tagline/support as needed)
+const BRAND = {
+  name: 'OPT',
+  tagline: 'Премиум-магазин: eSIM, зарубежные карты, туры, оплата покупок',
+  emoji: '🟩',
+  support: '@opt_support'
+};
+
+// Optional product images (remote URLs). Replace with your own.
+const PRODUCT_MEDIA = {
+  'esim-1gb-7d': 'https://i.imgur.com/8aT6o2K.png',
+  'esim-5gb-30d': 'https://i.imgur.com/8aT6o2K.png',
+  'card-tour-arg': 'https://i.imgur.com/Z4c5b2Q.png',
+  'intl-pay-proxy': 'https://i.imgur.com/fO0Kk3U.png'
+};
+
+// Helpers for HTML formatting
+const HTML = (extra = {}) => ({ parse_mode: 'HTML', disable_web_page_preview: true, ...extra });
+const b = (s) => `<b>${s}</b>`;
+const i = (s) => `<i>${s}</i>`;
+const sep = '──────────';
+
+// Price formatter
+const fmtPrice = (p) => `${p.price} ${p.currency}`;
+
+// Unified welcome/header
+async function sendWelcome(ctx) {
+  const text = [
+    `${BRAND.emoji} ${b(BRAND.name)}`,
+    i(BRAND.tagline),
+    '',
+    'Оплата — через CryptoBot. После платежа — выдача инструкции/кода/контакта.',
+  ].join('\n');
+  await ctx.reply(text, HTML());
+  return showMenu(ctx);
+}
+
+// ===== REPLACED: prettier main menu with clean buttons =====
+async function showMenu(ctx) {
+  const buttons = CATALOG.map(p => [Markup.button.callback(`🛒 ${p.title} • ${fmtPrice(p)}`, `p:${p.sku}`)]);
+  buttons.push([Markup.button.callback('📦 Мои заказы', 'orders')]);
+  if (isAdmin(ctx)) buttons.push([Markup.button.callback('🛠 Админ: сводка', 'admin')]);
+
+  const text = [
+    `${b('Каталог')}`,
+    sep,
+    ...CATALOG.map(p => `• ${b(p.title)}\n  ${i(p.description || '—')}\n  ${i('Цена:')} ${fmtPrice(p)}`),
+  ].join('\n');
+
+  return ctx.reply(text, { ...Markup.inlineKeyboard(buttons), ...HTML() });
+}
+
+// ===== REPLACED: product card with photo + styled caption =====
+async function showProduct(ctx, sku) {
+  const p = SKU_MAP[sku];
+  if (!p) return ctx.reply('Товар не найден.', HTML());
+
+  const caption = [
+    `${b(p.title)}`,
+    p.description ? p.description : '',
+    '',
+    `${b('Цена:')} ${fmtPrice(p)}`,
+    i('Оплата через CryptoBot • выдача после подтверждения'),
+  ].join('\n').trim();
+
+  const kb = Markup.inlineKeyboard([
+    [Markup.button.callback('💳 Купить', `buy:${p.sku}`)],
+    [Markup.button.url('🔗 Поделиться', `https://t.me/${bot.botInfo.username}?start=${encodeURIComponent(p.sku)}`)],
+    [Markup.button.callback('⬅️ Назад в каталог', 'back')]
+  ]);
+
+  if (PRODUCT_MEDIA[p.sku]) {
+    return ctx.replyWithPhoto(PRODUCT_MEDIA[p.sku], { caption, ...HTML(), ...kb });
+  }
+  return ctx.reply(caption, { ...HTML(), ...kb });
+}
+
+// ===== Updated /start to use the premium welcome =====
+bot.start(async (ctx) => {
+  try {
+    await ctx.sendChatAction('typing');
+    const payload = ctx.startPayload ? decodeURIComponent(ctx.startPayload) : '';
+    if (payload && SKU_MAP[payload]) {
+      await sendWelcome(ctx);
+      return showProduct(ctx, payload);
+    }
+    return sendWelcome(ctx);
+  } catch (e) {
+    console.error('start err', e);
+  }
+});
+
+// ===== Extra info commands (optional, premium microcopy) =====
+bot.command('about', async (ctx) => {
+  const text = [
+    `${b(BRAND.name)} — ${i('цифровые услуги премиум-класса')}`,
+    '• Мгновенная выдача eSIM и инструкций',
+    '• Прозрачные цены, поддержка без очереди',
+    `• Поддержка: ${BRAND.support}`,
+  ].join('\n');
+  await ctx.reply(text, HTML());
+});
+
+bot.command('terms', async (ctx) => {
+  const text = [
+    b('Правила магазина'),
+    sep,
+    '• Возврат для неактивированных eSIM — по обращению в поддержку.',
+    '• Для посреднических оплат — чек/скрин платежа обязателен.',
+    '• Срок действия ссылок/QR может быть ограничен провайдерами.',
+    `• Контакты поддержки: ${BRAND.support}`,
+  ].join('\n');
+  await ctx.reply(text, HTML());
+});
+
+// Make “back” action reuse the styled menu
+bot.action('back', async (ctx) => {
+  await ctx.answerCbQuery();
+  return showMenu(ctx);
+});
