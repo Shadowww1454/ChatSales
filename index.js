@@ -273,11 +273,8 @@ app.use(express.json({ verify: rawSaver }));
 
 function rawSaver(req, res, buf) { req.rawBody = buf; }
 
-// Telegram webhook with logging
-app.post(`/telegram/${WEBHOOK_SECRET}`, (req, res, next) => {
-  console.log('Telegram webhook received:', req.method, req.url, JSON.stringify(req.body));
-  next();
-}, bot.webhookCallback(`/telegram/${WEBHOOK_SECRET}`));
+// ====== WEBHOOK ROUTE DISABLED FOR LONG POLLING ======
+// app.post(`/telegram/${WEBHOOK_SECRET}`, bot.webhookCallback('/'));
 
 // CryptoBot webhook (enable in Crypto Pay settings). Validate signature per docs.
 app.post('/cryptobot', async (req, res) => {
@@ -317,22 +314,24 @@ function verifyCryptoSignature(req) {
   } catch (_) { return false; }
 }
 
-// Health
-app.get('/', (req, res) => res.send('OK'));
-
-const port = process.env.PORT || 5000;
-app.listen(port, '0.0.0.0', async () => {
-  console.log(`Server running on port ${port}`);
-  
-  // Set webhook for Telegram bot
-  if (PUBLIC_URL && WEBHOOK_SECRET) {
-    try {
-      await bot.telegram.setWebhook(`${PUBLIC_URL}/telegram/${WEBHOOK_SECRET}`);
-      console.log('Telegram webhook set successfully');
-    } catch (e) {
-      console.error('Failed to set webhook:', e);
-    }
+// ====== ENABLE LONG POLLING ======
+async function startBot() {
+  try {
+    console.log('Starting bot launch...');
+    await bot.launch({ dropPendingUpdates: true });
+    console.log('Bot launched in LONG POLLING mode');
+  } catch (error) {
+    console.error('Bot launch error:', error);
+    console.error('Error details:', error.message);
   }
+}
+
+// Keep healthcheck
+app.get('/', (req, res) => res.send('OK'));
+const port = process.env.PORT || 3000;
+app.listen(port, () => {
+  console.log('HTTP on', port);
+  startBot();
 });
 
 // Graceful shutdown
