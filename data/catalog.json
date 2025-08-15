@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "last_updated": "2025-08-15T02:03:00Z",
+  "catalog": [
+    {
+      "sku": "esim-1gb-7d",
+      "title": "eSIM 1 ГБ / 7 дней (всемирная зона) — мгновенная выдача QR",
+      "price": 3.9,
+      "currency": "USDT",
+      "deliver": "manual",
+      "description": "Подходит для кратких поездок. Совместимость: iPhone XS и новее, большинство Android с eSIM.",
+      "category": "esim",
+      "active": true
+    },
+    {
+      "sku": "esim-5gb-30d",
+      "title": "eSIM 5 ГБ / 30 дней (Европа)",
+      "price": 9.9,
+      "currency": "USDT",
+      "deliver": "manual",
+      "description": "EU роуминг. Активация по QR после оплаты.",
+      "category": "esim",
+      "active": true
+    },
+    {
+      "sku": "card-tour-arg",
+      "title": "Тур для получения карты (Аргентина) — сопровождение 1 день",
+      "price": 49,
+      "currency": "USDT",
+      "deliver": "note",
+      "description": "Консультация, список офисов, требования, сопровождение по шагам.",
+      "category": "banking",
+      "active": true
+    },
+    {
+      "sku": "intl-pay-proxy",
+      "title": "Оплата зарубежного заказа (посредническая услуга) — до 100 USD",
+      "price": 7,
+      "currency": "USDT",
+      "deliver": "manual",
+      "description": "Вы оплачиваете нам в крипте, мы платим продавцу. Комиссии/риск-флаги обсуждаются заранее.",
+      "category": "proxy",
+      "active": true
+    }
+  ]
+}
